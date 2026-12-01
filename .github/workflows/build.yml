@@ -1,1 +1,293 @@
+name: Build APK
 
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Buat proyek Android
+        run: |
+          rm -rf app tests settings.gradle.kts build.gradle.kts gradle.properties
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "CaturPanah"
+          include(":app")
+          EOF
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=false
+          android.nonTransitiveRClass=true
+          EOF
+          mkdir -p app
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.catur.panah"
+              compileSdk = 34
+              defaultConfig {
+                  applicationId = "com.catur.panah"
+                  minSdk = 24
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+              buildTypes {
+                  release { isMinifyEnabled = false }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+          }
+          EOF
+          mkdir -p app/src/main
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:label="Catur Panah"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:allowBackup="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          mkdir -p app/src/main/java/com/catur/panah
+          cat > app/src/main/java/com/catur/panah/MainActivity.kt <<'EOF'
+          package com.catur.panah
+
+          import android.app.Activity
+          import android.os.Bundle
+          import android.webkit.WebView
+          import android.webkit.WebViewClient
+
+          class MainActivity : Activity() {
+              private lateinit var web: WebView
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  web = WebView(this)
+                  web.settings.javaScriptEnabled = true
+                  web.settings.domStorageEnabled = true
+                  web.webViewClient = WebViewClient()
+                  setContentView(web)
+                  if (savedInstanceState == null) {
+                      web.loadUrl("file:///android_asset/index.html")
+                  } else {
+                      web.restoreState(savedInstanceState)
+                  }
+              }
+
+              override fun onSaveInstanceState(outState: Bundle) {
+                  super.onSaveInstanceState(outState)
+                  web.saveState(outState)
+              }
+
+              @Deprecated("Deprecated in Java")
+              override fun onBackPressed() {
+                  if (web.canGoBack()) web.goBack() else super.onBackPressed()
+              }
+          }
+          EOF
+          mkdir -p app/src/main/assets
+          cat > app/src/main/assets/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="id">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+          <title>Catur dengan panah saran</title>
+          <style>
+          :root{--bg:#eef1ee;--ink:#1c2824;--mute:#5d6b66;--light:#e8e4d4;--dark:#5f8a78;--sel:#f2d96b;--last:rgba(242,217,107,.55);--arrow:#1f8fff;--btn:#1c2824;--btnink:#fff;--card:#fff;--line:#cfd6d2;color-scheme:light}
+          @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a18;--ink:#e9efec;--mute:#93a39c;--light:#cfcab8;--dark:#4b7364;--card:#1d2522;--line:#2d3833;--btn:#e9efec;--btnink:#141a18;color-scheme:dark}}
+          :root[data-theme="dark"]{--bg:#141a18;--ink:#e9efec;--mute:#93a39c;--light:#cfcab8;--dark:#4b7364;--card:#1d2522;--line:#2d3833;--btn:#e9efec;--btnink:#141a18;color-scheme:dark}
+          :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+          html{scroll-padding-top:env(safe-area-inset-top,0px)}
+          *{box-sizing:border-box}
+          body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS",system-ui,sans-serif;min-height:100vh;display:flex;justify-content:center;padding:16px}
+          main{width:100%;max-width:520px}
+          h1{font-size:1.25rem;margin:0 0 4px}
+          p.sub{margin:0 0 14px;color:var(--mute);font-size:.9rem}
+          #wrap{position:relative;width:100%;aspect-ratio:1;border-radius:8px;overflow:hidden;border:2px solid var(--line)}
+          #board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;height:100%}
+          .sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+          .sq.l{background:var(--light)}.sq.d{background:var(--dark)}
+          .sq.last::before{content:"";position:absolute;inset:0;background:var(--last)}
+          .sq.sel{outline:3px solid var(--sel);outline-offset:-3px}
+          .sq.tgt::after{content:"";position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(20,30,26,.28)}
+          .sq.tgt.cap::after{width:88%;height:88%;background:none;border:4px solid rgba(20,30,26,.28)}
+          .pc{position:relative;z-index:1;font-size:min(9.5vw,48px);line-height:1}
+          .pc.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 2px #000,0 1px 0 #000}
+          .pc.b{color:#111;text-shadow:0 0 1px #fff}
+          .co{position:absolute;font-size:.62rem;font-weight:700;opacity:.7}
+          #arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+          .bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+          button{font:inherit;font-size:.9rem;padding:9px 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+          button.on{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+          button:focus-visible,.sq:focus-visible{outline:3px solid var(--arrow);outline-offset:2px}
+          #info{margin-top:12px;padding:12px;border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:.92rem;line-height:1.5}
+          #info b{font-variant-numeric:tabular-nums}
+          label.chk{display:flex;align-items:center;gap:6px;font-size:.9rem;padding:9px 4px}
+          </style>
+          </head>
+          <body>
+          <main>
+          <h1>Catur dengan panah langkah terbaik</h1>
+          <p class="sub">Ketuk bidak lalu kotak tujuan. Panah biru menunjukkan saran untuk pemain yang sedang jalan.</p>
+          <div id="wrap"><div id="board" role="grid" aria-label="Papan catur"></div>
+          <svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg></div>
+          <div class="bar">
+          <button id="bHint" class="on" aria-pressed="true">Panah saran: nyala</button>
+          <button id="bUndo">Batal langkah</button>
+          <button id="bNew">Papan baru</button>
+          <label class="chk"><input type="checkbox" id="cBot"> Lawan komputer (hitam)</label>
+          </div>
+          <div id="info"></div>
+          </main>
+          <script src="chess.min.js"></script>
+          <script>
+          (function(){
+          var g=new Chess(),sel=null,hintOn=true,last=null,botOn=false,busy=false;
+          var G={p:"\u265F",n:"\u265E",b:"\u265D",r:"\u265C",q:"\u265B",k:"\u265A"};
+          var V={p:100,n:320,b:330,r:500,q:900,k:0};
+          var boardEl=document.getElementById("board"),arrows=document.getElementById("arrows"),info=document.getElementById("info");
+          var suggestion=null,evalScore=0;
+
+          function evalPos(){var s=0,b=g.board();for(var r=0;r<8;r++)for(var c=0;c<8;c++){var p=b[r][c];if(!p)continue;var v=V[p.type];var cd=Math.abs(3.5-r)+Math.abs(3.5-c);if(p.type==="n"||p.type==="b"||p.type==="p")v+=(7-cd)*4;s+=p.color==="w"?v:-v}return s}
+          function nega(d,a,b){
+           if(d===0)return(g.turn()==="w"?1:-1)*evalPos();
+           var ms=g.moves({verbose:true});
+           if(!ms.length)return g.in_check()?-99999-d:0;
+           ms.sort(function(x,y){return(y.captured?1:0)-(x.captured?1:0)});
+           var best=-Infinity;
+           for(var i=0;i<ms.length;i++){g.move(ms[i]);var sc=-nega(d-1,-b,-a);g.undo();if(sc>best)best=sc;if(best>a)a=best;if(a>=b)break}
+           return best}
+          function findBest(d){
+           var ms=g.moves({verbose:true});if(!ms.length)return null;
+           ms.sort(function(x,y){return(y.captured?1:0)-(x.captured?1:0)});
+           var best=null,bs=-Infinity;
+           for(var i=0;i<ms.length;i++){g.move(ms[i]);var sc=-nega(d-1,-Infinity,Infinity);g.undo();if(sc>bs){bs=sc;best=ms[i]}}
+           return{move:best,score:(g.turn()==="w"?1:-1)*bs}}
+
+          function sqName(r,c){return"abcdefgh"[c]+(8-r)}
+          function xy(s){return{x:"abcdefgh".indexOf(s[0])+.5,y:8-parseInt(s[1],10)+.5}}
+          function drawArrow(f,t){
+           var a=xy(f),b=xy(t),dx=b.x-a.x,dy=b.y-a.y,len=Math.sqrt(dx*dx+dy*dy),ux=dx/len,uy=dy/len;
+           var hl=.38,hw=.3,sx=a.x+ux*.2,sy=a.y+uy*.2,bx=b.x-ux*hl,by=b.y-uy*hl;
+           var px=-uy,py=ux;
+           arrows.innerHTML='<g opacity=".82" fill="#1f8fff" stroke="#1f8fff"><line x1="'+sx+'" y1="'+sy+'" x2="'+bx+'" y2="'+by+'" stroke-width=".17" stroke-linecap="round"/>'+
+           '<polygon stroke="none" points="'+(b.x-ux*.02)+','+(b.y-uy*.02)+' '+(bx+px*hw)+','+(by+py*hw)+' '+(bx-px*hw)+','+(by-py*hw)+'"/></g>'}
+
+          function render(){
+           boardEl.innerHTML="";var b=g.board();
+           var legal=sel?g.moves({square:sel,verbose:true}):[];
+           for(var r=0;r<8;r++)for(var c=0;c<8;c++){
+            var n=sqName(r,c),d=document.createElement("div");
+            d.className="sq "+((r+c)%2?"d":"l");d.tabIndex=0;d.setAttribute("role","gridcell");
+            if(last&&(last.from===n||last.to===n))d.className+=" last";
+            if(sel===n)d.className+=" sel";
+            var p=b[r][c];
+            for(var i=0;i<legal.length;i++)if(legal[i].to===n)d.className+=" tgt"+(p?" cap":"");
+            if(p){var s=document.createElement("span");s.className="pc "+p.color;s.textContent=G[p.type];d.appendChild(s);d.setAttribute("aria-label",(p.color==="w"?"putih ":"hitam ")+p.type+" "+n)}
+            if(c===0){var rk=document.createElement("span");rk.className="co";rk.style.left="3px";rk.style.top="2px";rk.textContent=8-r;d.appendChild(rk)}
+            if(r===7){var fl=document.createElement("span");fl.className="co";fl.style.right="3px";fl.style.bottom="2px";fl.textContent="abcdefgh"[c];d.appendChild(fl)}
+            d.addEventListener("click",(function(nn){return function(){tap(nn)}})(n));
+            d.addEventListener("keydown",(function(nn){return function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();tap(nn)}}})(n));
+            boardEl.appendChild(d)}
+           updateHint();status()}
+
+          function status(){
+           var t=g.turn()==="w"?"Putih":"Hitam",msg;
+           if(g.in_checkmate())msg="<b>Skakmat.</b> "+(g.turn()==="w"?"Hitam":"Putih")+" menang.";
+           else if(g.in_draw())msg="<b>Remis.</b>";
+           else{msg="Giliran <b>"+t+"</b>"+(g.in_check()?" (sedang skak)":"")+".";
+            if(hintOn&&suggestion){var e=(evalScore/100).toFixed(1);msg+="<br>Saran: <b>"+suggestion.san+"</b> ("+suggestion.from+" ke "+suggestion.to+"). Nilai posisi untuk Putih: <b>"+(evalScore>0?"+":"")+e+"</b>."}}
+           info.innerHTML=msg}
+
+          function updateHint(){
+           arrows.innerHTML="";suggestion=null;
+           if(!hintOn||g.game_over())return;
+           var res=findBest(3);
+           if(res&&res.move){suggestion=res.move;evalScore=res.score*(g.turn()==="w"?1:-1)*(1);evalScore=(g.turn()==="w"?res.score:-res.score)*1;drawArrow(res.move.from,res.move.to)}}
+
+          function tap(n){
+           if(busy||g.game_over())return;
+           var p=g.get(n);
+           if(sel){
+            var mv=g.move({from:sel,to:n,promotion:"q"});
+            if(mv){last=mv;sel=null;render();afterMove();return}
+           }
+           sel=(p&&p.color===g.turn())?n:null;render()}
+
+          function afterMove(){
+           if(botOn&&g.turn()==="b"&&!g.game_over()){
+            busy=true;info.innerHTML="Komputer berpikir...";arrows.innerHTML="";
+            setTimeout(function(){var r=findBest(3);if(r&&r.move){last=g.move(r.move)}busy=false;render()},60)}}
+
+          document.getElementById("bHint").onclick=function(){
+           hintOn=!hintOn;this.className=hintOn?"on":"";this.setAttribute("aria-pressed",hintOn);
+           this.textContent="Panah saran: "+(hintOn?"nyala":"mati");render()};
+          document.getElementById("bUndo").onclick=function(){
+           if(busy)return;g.undo();if(botOn&&g.turn()==="b")g.undo();
+           var h=g.history({verbose:true});last=h.length?h[h.length-1]:null;sel=null;render()};
+          document.getElementById("bNew").onclick=function(){if(busy)return;g.reset();last=null;sel=null;render()};
+          document.getElementById("cBot").onchange=function(){botOn=this.checked;afterMove()};
+          render();
+          })();
+          </script>
+          </body>
+          </html>
+          EOF
+
+      - name: Unduh chess.js
+        run: curl -fsSL -o app/src/main/assets/chess.min.js https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Ubah nama APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk CaturPanah.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CaturPanah-apk
+          path: CaturPanah.apk
